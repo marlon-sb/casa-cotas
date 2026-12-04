@@ -1,5 +1,5 @@
-const SHELL_CACHE = "casa-cotas-shell-v4";
-const DATA_CACHE = "casa-cotas-data-v4";
+const SHELL_CACHE = "casa-cotas-shell-v5";
+const DATA_CACHE = "casa-cotas-data-v5";
 const DATA_CACHE_KEY = "./dados.enc.json";
 const SHELL_FILES = [
   "./",

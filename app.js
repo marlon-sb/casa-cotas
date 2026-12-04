@@ -378,14 +378,19 @@
       drawer.classList.add("hidden");
     }
 
-    // Ritmo semanal de variáveis (Inset Grouped List — ZERO menção à folga!)
+    // Outros gastos variáveis na semana (sem "ref. semanal"; mostra gasto da semana + acumulado no teto do mês)
+    const mesRefSem = WEEK_OFFSET === 0 ? toISO(today).slice(0, 7) : wb.startISO.slice(0, 7);
+    const gastosMesRef = APP_DATA.gastos.filter((g) => g.mes === mesRefSem && g.cota !== "fim_ano");
     const variaveis = APP_DATA.cotas_mes.filter((c) => c.cota_semana_ref);
     $("week-variaveis-list").innerHTML = variaveis.map((c) => {
-      const gasto = gastosSem.filter((g) => g.cota === c.id).reduce((a, b) => a + b.valor, 0);
-      const ref = c.cota_semana_ref;
-      const pct = ref > 0 ? (gasto / ref) * 100 : 0;
-      const sv = severity(gasto, ref);
-      const pctLabel = gasto > ref ? `Acima ${fmtShort(gasto - ref)}` : `${Math.round(pct)}% do teto`;
+      const gastoSem = gastosSem.filter((g) => g.cota === c.id).reduce((a, b) => a + b.valor, 0);
+      const gastoMes = gastosMesRef.filter((g) => g.cota === c.id).reduce((a, b) => a + b.valor, 0);
+      const tetoMes = c.cota_mes;
+      const pctMes = tetoMes > 0 ? (gastoMes / tetoMes) * 100 : 0;
+      const sv = severity(gastoMes, tetoMes);
+      const mesTxt = gastoMes > tetoMes
+        ? `No mês: ${fmtShort(gastoMes)} (acima ${fmtShort(gastoMes - tetoMes)})`
+        : `No mês: ${fmtShort(gastoMes)} / ${fmtShort(tetoMes)} (${Math.round(pctMes)}%)`;
       return `
         <div class="list-row">
           <div class="list-row-main">
@@ -393,15 +398,15 @@
               <span class="cat-icon">${ICONS[c.id] || ICONS.default}</span>
               <div class="list-titles">
                 <span class="list-name">${esc(c.rotulo)}</span>
-                <span class="list-sub">Ref. semanal: ~${fmtShort(ref)}</span>
+                <span class="list-sub">${mesTxt}</span>
               </div>
             </div>
             <div class="list-right">
-              <div class="list-val">${fmtBRL(gasto)}</div>
-              <div class="list-pct ${sv}">${pctLabel}</div>
+              <div class="list-val">${fmtBRL(gastoSem)}</div>
+              <div class="list-pct ${sv}">na semana</div>
             </div>
           </div>
-          <div class="bar-thin"><div class="bar-thin-fill ${sv}" style="width:${Math.min(100, pct).toFixed(1)}%"></div></div>
+          <div class="bar-thin"><div class="bar-thin-fill ${sv}" style="width:${Math.min(100, pctMes).toFixed(1)}%"></div></div>
         </div>`;
     }).join("");
   }
