@@ -1,5 +1,5 @@
-const SHELL_CACHE = "casa-cotas-shell-v2";
-const DATA_CACHE = "casa-cotas-data-v2";
+const SHELL_CACHE = "casa-cotas-shell-v3";
+const DATA_CACHE = "casa-cotas-data-v3";
 const SHELL_FILES = [
   "./",
   "./index.html",

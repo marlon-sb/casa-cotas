@@ -46,6 +46,7 @@
   let MONTH_FILTER = "todas";
   let GASTOS_PERIOD = "semana";
   let GASTOS_COTA = "TODAS";
+  let DEFERRED_INSTALL_PROMPT = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -728,6 +729,42 @@
     });
 
     $("gastos-search").addEventListener("input", renderGastos);
+
+    // Instalação como app (PWA)
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const dismissed = (() => { try { return sessionStorage.getItem("casa_install_dismissed") === "1"; } catch (_) { return false; } })();
+
+    if (!isStandalone && !dismissed) {
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        DEFERRED_INSTALL_PROMPT = e;
+        $("install-banner").classList.remove("hidden");
+      });
+
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIOS) {
+        $("install-desc").textContent = "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.";
+        $("btn-install-now").classList.add("hidden");
+        $("install-banner").classList.remove("hidden");
+      }
+    }
+
+    $("btn-install-now").addEventListener("click", async () => {
+      if (!DEFERRED_INSTALL_PROMPT) return;
+      DEFERRED_INSTALL_PROMPT.prompt();
+      await DEFERRED_INSTALL_PROMPT.userChoice;
+      DEFERRED_INSTALL_PROMPT = null;
+      $("install-banner").classList.add("hidden");
+    });
+
+    $("btn-install-close").addEventListener("click", () => {
+      $("install-banner").classList.add("hidden");
+      try { sessionStorage.setItem("casa_install_dismissed", "1"); } catch (_) {}
+    });
+
+    window.addEventListener("appinstalled", () => {
+      $("install-banner").classList.add("hidden");
+    });
   }
 
   initTheme();

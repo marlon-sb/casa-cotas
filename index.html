@@ -97,6 +97,18 @@
 
     <main class="page">
 
+      <!-- Banner discreto para instalar como app (some automaticamente quando instalado) -->
+      <div id="install-banner" class="install-banner hidden">
+        <div class="install-info">
+          <strong>Usar como aplicativo</strong>
+          <span id="install-desc">Instale na tela inicial para abrir em tela cheia, sem navegador.</span>
+        </div>
+        <div class="install-actions">
+          <button type="button" id="btn-install-now" class="install-cta">Instalar</button>
+          <button type="button" id="btn-install-close" class="install-close" aria-label="Fechar aviso">✕</button>
+        </div>
+      </div>
+
       <!-- ============ ABA 1: SEMANA ============ -->
       <section id="view-semana" class="view">
 
