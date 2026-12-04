@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Casa Cotas" />
+  <title>Finanças da Casa — Cotas</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- TELA DE BLOQUEIO -->
+  <div id="lock-screen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+          <path d="M9 21v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6"></path>
+        </svg>
+      </div>
+      <h1 class="lock-title">Finanças da Casa</h1>
+      <p class="lock-sub">Acompanhamento das cotas semanais e mensais. Digite a senha da família para entrar.</p>
+
+      <form id="unlock-form" class="lock-form" autocomplete="off">
+        <div class="input-group">
+          <input
+            id="senha-input"
+            type="password"
+            placeholder="Senha da família"
+            autocomplete="current-password"
+            aria-label="Senha da família"
+            required
+          />
+          <button type="button" id="toggle-senha" class="ghost-btn" aria-label="Mostrar ou ocultar senha">Ver</button>
+        </div>
+
+        <label class="remember-toggle">
+          <input type="checkbox" id="lembrar-check" checked />
+          <span>Manter conectado neste aparelho</span>
+        </label>
+
+        <p id="unlock-error" class="error-banner hidden" role="alert"></p>
+
+        <button type="submit" id="unlock-btn" class="cta-btn">Entrar</button>
+      </form>
+
+      <div class="lock-meta">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        <span>Dados criptografados (AES-256) · sem saldos bancários</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP PRINCIPAL (DESIGN V2) -->
+  <div id="app-shell" class="app-shell hidden">
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-name">Finanças da Casa</span>
+          <span id="atualizado-badge" class="brand-meta">Atualizado —</span>
+        </div>
+        <div class="topbar-tools">
+          <button type="button" id="btn-theme" class="tool-btn" aria-label="Alternar modo claro ou escuro" title="Claro / Escuro">
+            <span id="theme-icon" aria-hidden="true">☀</span>
+          </button>
+          <button type="button" id="btn-combinados" class="tool-btn" aria-label="Ver combinados da casa" title="Combinados">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </button>
+          <button type="button" id="btn-refresh" class="tool-btn" aria-label="Atualizar dados" title="Atualizar">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+              <polyline points="21 3 21 9 15 9"></polyline>
+            </svg>
+          </button>
+          <button type="button" id="btn-logout" class="tool-btn" aria-label="Bloquear aplicativo" title="Bloquear">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page">
+
+      <!-- ============ ABA 1: SEMANA ============ -->
+      <section id="view-semana" class="view">
+
+        <!-- Hero com Anel Radial + Dias para Fechar -->
+        <article class="sheet hero-sheet">
+          <div class="week-switcher">
+            <button type="button" id="week-prev" class="stepper-btn" aria-label="Semana anterior">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <div class="week-switcher-mid">
+              <span id="week-title" class="week-range">01/12 – 04/12</span>
+              <span id="week-countdown" class="status-chip warn">
+                <span class="pulse-dot"></span>
+                <span id="week-countdown-text">—</span>
+              </span>
+            </div>
+            <button type="button" id="week-next" class="stepper-btn" aria-label="Próxima semana">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          </div>
+
+          <div class="gauge-row">
+            <div class="ring-wrap" aria-hidden="true">
+              <svg viewBox="0 0 112 112" class="ring-svg">
+                <circle class="ring-bg" cx="56" cy="56" r="46"></circle>
+                <circle id="week-ring" class="ring-fg" cx="56" cy="56" r="46"></circle>
+              </svg>
+              <div class="ring-center">
+                <span id="week-pct" class="ring-pct">0%</span>
+                <span class="ring-label">do teto</span>
+              </div>
+            </div>
+
+            <div class="gauge-stats">
+              <span class="eyebrow">Comida da semana</span>
+              <div class="big-figure" id="week-gasto">R$ 0,00</div>
+              <div class="teto-line">
+                <span>Teto semanal: <strong id="week-cota">R$ 295,00</strong></span>
+              </div>
+              <div id="week-status-pill" class="neutral-metric">Restam R$ 0,00 até o teto</div>
+            </div>
+          </div>
+
+          <div id="week-days-strip" class="timeline-7" aria-label="Dias da semana"></div>
+          <p id="week-note" class="subtle-footnote"></p>
+        </article>
+
+        <!-- Bento Grid 2x2: Comida da semana -->
+        <div class="section-head">
+          <h2>Comida na semana</h2>
+          <span class="section-hint">Toque para ver itens</span>
+        </div>
+        <div id="week-bento" class="bento-grid"></div>
+        <div id="bento-drawer" class="sheet drawer-sheet hidden"></div>
+
+        <!-- Lista Agrupada: Ritmo semanal de variáveis (sem "folga") -->
+        <div class="section-head">
+          <h2>Ritmo semanal</h2>
+          <span class="section-hint">Referência da cota mensal</span>
+        </div>
+        <div id="week-variaveis-list" class="sheet grouped-list"></div>
+
+      </section>
+
+      <!-- ============ ABA 2: MÊS ============ -->
+      <section id="view-mes" class="view hidden">
+
+        <article class="sheet hero-sheet">
+          <div class="month-top">
+            <label class="sr-only" for="month-select">Selecionar mês</label>
+            <select id="month-select" class="month-picker"></select>
+            <span id="month-pace-badge" class="status-chip ok">—</span>
+          </div>
+
+          <div class="month-hero-numbers">
+            <div>
+              <span class="eyebrow">Acumulado no mês</span>
+              <div class="big-figure" id="month-gasto">R$ 0,00</div>
+              <div class="teto-line">Teto mensal: <strong id="month-meta">R$ 9.500,00</strong> · <span id="month-pct-txt">0%</span> usado</div>
+            </div>
+            <div class="month-days-box">
+              <span id="month-day-big" class="day-big">—</span>
+              <span id="month-day-sub" class="day-sub">do período</span>
+            </div>
+          </div>
+
+          <!-- Barra segmentada por grupo -->
+          <div class="segmented-bar-wrap">
+            <div id="month-seg-bar" class="segmented-bar" role="img" aria-label="Distribuição dos gastos no mês"></div>
+            <div id="month-seg-legend" class="seg-legend"></div>
+          </div>
+
+          <p id="month-note" class="subtle-footnote"></p>
+        </article>
+
+        <!-- Segmented Control iOS -->
+        <div class="segmented-control" role="tablist" aria-label="Filtrar cotas do mês">
+          <button type="button" class="seg-btn active" data-mfilter="todas">Todas</button>
+          <button type="button" class="seg-btn" data-mfilter="com_gasto">Com gasto</button>
+          <button type="button" class="seg-btn" data-mfilter="alerta">Atenção</button>
+        </div>
+
+        <div id="month-groups" class="groups-stack"></div>
+      </section>
+
+      <!-- ============ ABA 3: GASTOS ============ -->
+      <section id="view-gastos" class="view hidden">
+
+        <div class="segmented-control" role="tablist" aria-label="Período dos gastos">
+          <button type="button" class="seg-btn active" data-gperiod="semana">Esta semana</button>
+          <button type="button" class="seg-btn" data-gperiod="mes">Mês todo</button>
+        </div>
+
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input id="gastos-search" type="search" placeholder="Buscar gasto ou categoria..." aria-label="Buscar gasto" />
+        </div>
+
+        <div id="gastos-chips" class="chips-rail" aria-label="Filtrar por cota"></div>
+
+        <div class="extract-bar">
+          <span id="gastos-count">0 lançamentos</span>
+          <strong id="gastos-total">R$ 0,00</strong>
+        </div>
+
+        <div id="gastos-list" class="extract-stack"></div>
+      </section>
+
+    </main>
+
+    <!-- Floating Glass Bottom Navigation Pill -->
+    <div class="dock-wrap">
+      <nav class="floating-dock" aria-label="Navegação principal">
+        <button type="button" class="dock-btn active" data-view="semana" aria-current="page">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+          <span>Semana</span>
+        </button>
+        <button type="button" class="dock-btn" data-view="mes">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+            <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+          </svg>
+          <span>Mês</span>
+        </button>
+        <button type="button" class="dock-btn" data-view="gastos">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <circle cx="4" cy="6" r="1"></circle>
+            <circle cx="4" cy="12" r="1"></circle>
+            <circle cx="4" cy="18" r="1"></circle>
+          </svg>
+          <span>Gastos</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- MODAL COMBINADOS -->
+  <div id="modal-combinados" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="modal-title">Combinados da casa</h2>
+        <button type="button" id="close-combinados" class="tool-btn" aria-label="Fechar">✕</button>
+      </div>
+      <ul id="combinados-list" class="rules-list"></ul>
+      <p class="modal-foot">
+        App somente consulta, atualizado diariamente com base nas cotas do orçamento (sem saldos bancários). Para lançar gastos, avise Marlon.
+      </p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
