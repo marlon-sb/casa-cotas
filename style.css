@@ -78,6 +78,52 @@ html, body {
   white-space: nowrap;
 }
 
+/* ===== SPLASH SCREEN (evita piscar login com senha salva) ===== */
+.splash-screen {
+  display: none;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+html.has-saved-pwd .splash-screen {
+  display: flex;
+}
+
+html.has-saved-pwd #lock-screen {
+  display: none;
+}
+
+.splash-inner {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.splash-title {
+  font-size: 1.15rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.splash-sub {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+@keyframes softPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.06); opacity: 0.82; }
+}
+
+.splash-pulse {
+  animation: softPulse 1.4s ease-in-out infinite;
+  margin-bottom: 6px;
+}
+
 /* ===== LOCK SCREEN ===== */
 .lock-screen {
   min-height: 100dvh;

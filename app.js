@@ -167,6 +167,20 @@
     return resp.json();
   }
 
+  function showLockScreen(errorMsg = "") {
+    document.documentElement.classList.remove("has-saved-pwd");
+    const sp = $("splash-screen");
+    if (sp) sp.classList.add("hidden");
+    $("app-shell").classList.add("hidden");
+    $("lock-screen").classList.remove("hidden");
+    if (errorMsg) {
+      $("unlock-error").textContent = errorMsg;
+      $("unlock-error").classList.remove("hidden");
+    } else {
+      $("unlock-error").classList.add("hidden");
+    }
+  }
+
   async function tryUnlock(password, remember) {
     $("unlock-error").classList.add("hidden");
     const btn = $("unlock-btn");
@@ -176,8 +190,7 @@
     try {
       encObj = await fetchEncrypted();
     } catch (_) {
-      $("unlock-error").textContent = "Sem conexão para carregar os dados. Tente novamente quando tiver internet.";
-      $("unlock-error").classList.remove("hidden");
+      showLockScreen("Sem conexão para carregar os dados. Tente novamente quando tiver internet.");
       btn.disabled = false;
       btn.textContent = "Entrar";
       return;
@@ -190,10 +203,9 @@
       }
       initAppAfterUnlock();
     } catch (_) {
-      $("unlock-error").textContent = "Senha incorreta. Tente novamente.";
-      $("unlock-error").classList.remove("hidden");
       CURRENT_PASSWORD = null;
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      showLockScreen("Senha incorreta. Tente novamente.");
     } finally {
       btn.disabled = false;
       btn.textContent = "Entrar";
@@ -201,6 +213,9 @@
   }
 
   function initAppAfterUnlock() {
+    document.documentElement.classList.remove("has-saved-pwd");
+    const sp = $("splash-screen");
+    if (sp) sp.classList.add("hidden");
     $("lock-screen").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
 
@@ -705,9 +720,7 @@
       APP_DATA = null;
       CURRENT_PASSWORD = null;
       $("senha-input").value = "";
-      $("app-shell").classList.add("hidden");
-      $("lock-screen").classList.remove("hidden");
-      $("unlock-error").classList.add("hidden");
+      showLockScreen("");
     });
 
     $("btn-refresh").addEventListener("click", async () => {
@@ -731,10 +744,7 @@
         APP_DATA = null;
         CURRENT_PASSWORD = null;
         $("senha-input").value = "";
-        $("app-shell").classList.add("hidden");
-        $("lock-screen").classList.remove("hidden");
-        $("unlock-error").textContent = "A senha da família foi atualizada. Digite a nova senha.";
-        $("unlock-error").classList.remove("hidden");
+        showLockScreen("A senha da família foi atualizada. Digite a nova senha.");
       }
       btn.style.opacity = "1";
     });

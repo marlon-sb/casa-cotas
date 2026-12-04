@@ -1,11 +1,11 @@
-const SHELL_CACHE = "casa-cotas-shell-v5";
-const DATA_CACHE = "casa-cotas-data-v5";
+const SHELL_CACHE = "casa-cotas-shell-v6";
+const DATA_CACHE = "casa-cotas-data-v6";
 const DATA_CACHE_KEY = "./dados.enc.json";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css",
-  "./app.js",
+  "./style.css?v=6",
+  "./app.js?v=6",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
@@ -38,7 +38,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Dados criptografados: sempre busca versão mais nova da rede e grava sob chave única
-  // para funcionar offline sem acumular cópias antigas por causa de ?t=...
   if (url.pathname.endsWith("/dados.enc.json") || url.pathname.endsWith("dados.enc.json")) {
     event.respondWith(
       fetch(event.request, { cache: "no-store" })
@@ -54,9 +53,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Arquivos do app: rede primeiro com fallback em cache
+  // Arquivos do app: revalida sempre na rede (evita esperar o cache de 10 min do GitHub Pages)
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((resp) => {
         if (resp.ok) {
           const clone = resp.clone();
