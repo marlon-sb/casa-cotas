@@ -39,6 +39,7 @@
   };
 
   let APP_DATA = null;
+  let CURRENT_PASSWORD = null;
   let ACTIVE_VIEW = "semana";
   let ACTIVE_MONTH = null;
   let WEEK_OFFSET = 0;
@@ -171,19 +172,27 @@
     const btn = $("unlock-btn");
     btn.disabled = true;
     btn.textContent = "Abrindo...";
+    let encObj;
     try {
-      const encObj = await fetchEncrypted();
+      encObj = await fetchEncrypted();
+    } catch (_) {
+      $("unlock-error").textContent = "Sem conexão para carregar os dados. Tente novamente quando tiver internet.";
+      $("unlock-error").classList.remove("hidden");
+      btn.disabled = false;
+      btn.textContent = "Entrar";
+      return;
+    }
+    try {
       APP_DATA = await decryptPayload(encObj, password);
+      CURRENT_PASSWORD = password;
       if (remember) {
         try { localStorage.setItem(STORAGE_KEY, password); } catch (_) {}
       }
       initAppAfterUnlock();
-    } catch (err) {
-      const msg = err && String(err.message || "").includes("carregar")
-        ? err.message
-        : "Senha incorreta. Tente novamente.";
-      $("unlock-error").textContent = msg;
+    } catch (_) {
+      $("unlock-error").textContent = "Senha incorreta. Tente novamente.";
       $("unlock-error").classList.remove("hidden");
+      CURRENT_PASSWORD = null;
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
     } finally {
       btn.disabled = false;
@@ -203,10 +212,12 @@
     const meses = Array.from(mesesSet).sort().reverse();
     if (!ACTIVE_MONTH || !mesesSet.has(ACTIVE_MONTH)) ACTIVE_MONTH = meses[0];
 
-    $("month-select").innerHTML = meses.map((m) => {
+    const monthOpts = meses.map((m) => {
       const [y, mm] = m.split("-").map(Number);
       return `<option value="${m}" ${m === ACTIVE_MONTH ? "selected" : ""}>${MESES_PT[mm - 1]} ${y}</option>`;
     }).join("");
+    $("month-select").innerHTML = monthOpts;
+    $("gastos-month-select").innerHTML = monthOpts;
 
     $("combinados-list").innerHTML = (APP_DATA.combinados || []).map((t) => `<li>${esc(t)}</li>`).join("");
 
@@ -397,8 +408,11 @@
 
   // ===== ABA 2: MÊS =====
   function renderMes() {
-    const gastosMes = APP_DATA.gastos.filter((g) => g.mes === ACTIVE_MONTH);
+    const gastosMesTodos = APP_DATA.gastos.filter((g) => g.mes === ACTIVE_MONTH);
+    const gastosMes = gastosMesTodos.filter((g) => g.cota !== "fim_ano");
+    const gastosFimAno = gastosMesTodos.filter((g) => g.cota === "fim_ano");
     const total = gastosMes.reduce((a, b) => a + b.valor, 0);
+    const totalFimAno = gastosFimAno.reduce((a, b) => a + b.valor, 0);
     const meta = APP_DATA.meta_mensal || 9500;
     const pct = meta > 0 ? (total / meta) * 100 : 0;
 
@@ -421,7 +435,7 @@
     if (total > meta) {
       pace.classList.add("bad");
       pace.textContent = `Acima do teto em ${fmtShort(total - meta)}`;
-    } else if (pct > pctTempo + 12) {
+    } else if ((diaAtual >= 8 && pct > pctTempo + 15) || (diaAtual < 8 && pct > 50)) {
       pace.classList.add("warn");
       pace.textContent = "Ritmo acelerado";
     } else {
@@ -528,30 +542,41 @@
         </section>`;
     });
 
-    if (fimAno && MONTH_FILTER === "todas") {
-      groupsHTML += `
-        <section class="group-block">
-          <div class="group-caption">
-            <span>Fora do teto padrão · Cota excepcional</span>
-            <span>${esc(fimAno.periodo)}</span>
-          </div>
-          <div class="sheet grouped-list">
-            <div class="list-row">
-              <div class="list-row-main">
-                <div class="list-titles">
-                  <span class="list-name">Natal e Ano Novo</span>
-                  <span class="list-sub">Teto máximo: ${fmtShort(fimAno.teto)} · ceia, presentes e fim de ano</span>
-                </div>
-                <div class="list-right">
-                  <div class="list-val">R$ 0,00</div>
-                  <div class="list-pct">0% do teto</div>
-                </div>
-              </div>
-              <div class="bar-thin"><div class="bar-thin-fill" style="width:0%"></div></div>
+    if (fimAno) {
+      const pcFim = fimAno.teto > 0 ? (totalFimAno / fimAno.teto) * 100 : 0;
+      const showFim =
+        MONTH_FILTER === "todas" ||
+        (MONTH_FILTER === "com_gasto" && totalFimAno > 0) ||
+        (MONTH_FILTER === "alerta" && pcFim >= 75);
+      if (showFim) {
+        const svFim = severity(totalFimAno, fimAno.teto);
+        const rightFim = totalFimAno > fimAno.teto
+          ? `Acima ${fmtShort(totalFimAno - fimAno.teto)}`
+          : `${Math.round(pcFim)}% do teto`;
+        groupsHTML += `
+          <section class="group-block">
+            <div class="group-caption">
+              <span>Fora do teto padrão · Cota excepcional</span>
+              <span>${esc(fimAno.periodo)}</span>
             </div>
-          </div>
-        </section>`;
-      anyShown = true;
+            <div class="sheet grouped-list">
+              <div class="list-row">
+                <div class="list-row-main">
+                  <div class="list-titles">
+                    <span class="list-name">Natal e Ano Novo</span>
+                    <span class="list-sub">Teto máximo: ${fmtShort(fimAno.teto)} · ceia, presentes e fim de ano</span>
+                  </div>
+                  <div class="list-right">
+                    <div class="list-val">${fmtBRL(totalFimAno)}</div>
+                    <div class="list-pct ${svFim}">${rightFim}</div>
+                  </div>
+                </div>
+                <div class="bar-thin"><div class="bar-thin-fill ${svFim}" style="width:${Math.min(100, pcFim).toFixed(1)}%"></div></div>
+              </div>
+            </div>
+          </section>`;
+        anyShown = true;
+      }
     }
 
     $("month-groups").innerHTML = anyShown
@@ -565,19 +590,25 @@
     const wb = getWeekBounds(today, 0);
     const query = ($("gastos-search").value || "").trim().toLowerCase();
 
-    const cotaMap = {};
+    $("gastos-month-row").classList.toggle("hidden", GASTOS_PERIOD !== "mes");
+    $("gastos-month-select").value = ACTIVE_MONTH;
+
+    const cotaMap = {
+      fim_ano: { id: "fim_ano", rotulo: "Natal e Ano Novo", grupo: "Imprevistos" },
+    };
     APP_DATA.cotas_mes.forEach((c) => { cotaMap[c.id] = c; });
 
-    // Chips rail (somente cotas com gastos no período ou todas + Todas)
+    // Chips rail (somente cotas com gastos no período + Todas)
     const basePeriodo = APP_DATA.gastos.filter((g) =>
       GASTOS_PERIOD === "semana" ? (g.data >= wb.startISO && g.data <= wb.endISO) : (g.mes === ACTIVE_MONTH)
     );
     const cotasPresentes = new Set(basePeriodo.map((g) => g.cota));
     if (GASTOS_COTA !== "TODAS" && !cotasPresentes.has(GASTOS_COTA)) GASTOS_COTA = "TODAS";
 
+    const todasCotasOrdenadas = [...APP_DATA.cotas_mes, cotaMap.fim_ano];
     const chipsEl = $("gastos-chips");
     chipsEl.innerHTML = `<button type="button" class="filter-chip ${GASTOS_COTA === "TODAS" ? "active" : ""}" data-chip="TODAS">Todas</button>` +
-      APP_DATA.cotas_mes
+      todasCotasOrdenadas
         .filter((c) => cotasPresentes.has(c.id))
         .map((c) => `<button type="button" class="filter-chip ${GASTOS_COTA === c.id ? "active" : ""}" data-chip="${c.id}">${esc(c.rotulo)}</button>`)
         .join("");
@@ -667,20 +698,40 @@
     $("btn-logout").addEventListener("click", () => {
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       APP_DATA = null;
+      CURRENT_PASSWORD = null;
       $("senha-input").value = "";
       $("app-shell").classList.add("hidden");
       $("lock-screen").classList.remove("hidden");
+      $("unlock-error").classList.add("hidden");
     });
 
     $("btn-refresh").addEventListener("click", async () => {
-      const saved = (() => { try { return localStorage.getItem(STORAGE_KEY); } catch (_) { return null; } })();
-      if (!saved) { location.reload(); return; }
-      $("btn-refresh").style.opacity = "0.4";
+      const pwd = CURRENT_PASSWORD || (() => { try { return localStorage.getItem(STORAGE_KEY); } catch (_) { return null; } })();
+      if (!pwd) { location.reload(); return; }
+      const btn = $("btn-refresh");
+      btn.style.opacity = "0.4";
+      let encObj;
       try {
-        APP_DATA = await decryptPayload(await fetchEncrypted(), saved);
+        encObj = await fetchEncrypted();
+      } catch (_) {
+        btn.style.opacity = "1";
+        return;
+      }
+      try {
+        APP_DATA = await decryptPayload(encObj, pwd);
         initAppAfterUnlock();
-      } catch (_) {}
-      $("btn-refresh").style.opacity = "1";
+      } catch (_) {
+        // A senha foi trocada no servidor: volta para tela de senha com aviso claro
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        APP_DATA = null;
+        CURRENT_PASSWORD = null;
+        $("senha-input").value = "";
+        $("app-shell").classList.add("hidden");
+        $("lock-screen").classList.remove("hidden");
+        $("unlock-error").textContent = "A senha da família foi atualizada. Digite a nova senha.";
+        $("unlock-error").classList.remove("hidden");
+      }
+      btn.style.opacity = "1";
     });
 
     $("btn-combinados").addEventListener("click", () => $("modal-combinados").classList.remove("hidden"));
@@ -708,6 +759,14 @@
 
     $("month-select").addEventListener("change", (e) => {
       ACTIVE_MONTH = e.target.value;
+      $("gastos-month-select").value = ACTIVE_MONTH;
+      renderMes();
+      renderGastos();
+    });
+
+    $("gastos-month-select").addEventListener("change", (e) => {
+      ACTIVE_MONTH = e.target.value;
+      $("month-select").value = ACTIVE_MONTH;
       renderMes();
       renderGastos();
     });

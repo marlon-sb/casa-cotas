@@ -1,5 +1,6 @@
-const SHELL_CACHE = "casa-cotas-shell-v3";
-const DATA_CACHE = "casa-cotas-data-v3";
+const SHELL_CACHE = "casa-cotas-shell-v4";
+const DATA_CACHE = "casa-cotas-data-v4";
+const DATA_CACHE_KEY = "./dados.enc.json";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -36,23 +37,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Dados criptografados: sempre busca versão mais nova da rede primeiro
+  // Dados criptografados: sempre busca versão mais nova da rede e grava sob chave única
+  // para funcionar offline sem acumular cópias antigas por causa de ?t=...
   if (url.pathname.endsWith("/dados.enc.json") || url.pathname.endsWith("dados.enc.json")) {
     event.respondWith(
       fetch(event.request, { cache: "no-store" })
         .then((resp) => {
           if (resp.ok) {
             const clone = resp.clone();
-            caches.open(DATA_CACHE).then((c) => c.put(event.request, clone));
+            caches.open(DATA_CACHE).then((c) => c.put(DATA_CACHE_KEY, clone));
           }
           return resp;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => caches.match(DATA_CACHE_KEY))
     );
     return;
   }
 
-  // Arquivos do app: rede com fallback rápido em cache (garante updates fáceis)
+  // Arquivos do app: rede primeiro com fallback em cache
   event.respondWith(
     fetch(event.request)
       .then((resp) => {
