@@ -452,16 +452,12 @@
     $("month-day-sub").textContent = isCurr ? `${Math.round(pctTempo)}% do mês` : "mês fechado";
 
     const pace = $("month-pace-badge");
-    pace.className = "status-chip";
     if (total > meta) {
-      pace.classList.add("bad");
+      pace.className = "status-chip bad";
       pace.textContent = `Acima do teto em ${fmtShort(total - meta)}`;
-    } else if ((diaAtual >= 8 && pct > pctTempo + 15) || (diaAtual < 8 && pct > 50)) {
-      pace.classList.add("warn");
-      pace.textContent = "Ritmo acelerado";
     } else {
-      pace.classList.add("ok");
-      pace.textContent = "Dentro do ritmo";
+      pace.className = "status-chip hidden";
+      pace.textContent = "";
     }
 
     const fimAno = APP_DATA.cota_fim_ano && APP_DATA.cota_fim_ano.mes === ACTIVE_MONTH ? APP_DATA.cota_fim_ano : null;
@@ -510,7 +506,7 @@
       const vis = cotas.filter((c) => {
         const g = porCota[c.id] || 0;
         if (MONTH_FILTER === "com_gasto") return g > 0;
-        if (MONTH_FILTER === "alerta") return c.cota_mes > 0 && (g / c.cota_mes) >= 0.75;
+        if (MONTH_FILTER === "alerta") return c.cota_mes > 0 && (g / c.cota_mes) > 1.02 + 1e-9;
         return true;
       });
       if (vis.length === 0) return;
@@ -568,7 +564,7 @@
       const showFim =
         MONTH_FILTER === "todas" ||
         (MONTH_FILTER === "com_gasto" && totalFimAno > 0) ||
-        (MONTH_FILTER === "alerta" && pcFim >= 75);
+        (MONTH_FILTER === "alerta" && pcFim > 102 + 1e-9);
       if (showFim) {
         const svFim = severity(totalFimAno, fimAno.teto);
         const rightFim = totalFimAno > fimAno.teto
