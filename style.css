@@ -660,11 +660,15 @@ html.has-saved-pwd #lock-screen {
   color: var(--muted);
 }
 
-/* Bento Grid 2x2 */
+/* Bento Grid 2x2 (e 1+2 quando há 3 subcotas a partir de jan/2027) */
 .bento-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
+}
+
+.bento-grid.cols-3 .bento-card:first-child {
+  grid-column: 1 / -1;
 }
 
 .bento-card {

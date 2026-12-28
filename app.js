@@ -111,6 +111,17 @@
     return { sat, fri, effectiveStart, startISO: toISO(effectiveStart), endISO: toISO(fri) };
   }
 
+  function getOrcamentoParaMes(ym) {
+    const hist = APP_DATA && APP_DATA.orcamentos_historicos && APP_DATA.orcamentos_historicos[ym];
+    if (hist) return hist;
+    return {
+      meta_mensal: (APP_DATA && APP_DATA.meta_mensal) || 9500,
+      cotas_mes: (APP_DATA && APP_DATA.cotas_mes) || [],
+      cotas_semana: (APP_DATA && APP_DATA.cotas_semana) || [],
+      combinados: (APP_DATA && APP_DATA.combinados) || [],
+    };
+  }
+
   function severity(gasto, cota) {
     if (cota <= 0) return "";
     const pct = (gasto / cota) * 100;
@@ -235,7 +246,8 @@
     $("month-select").innerHTML = monthOpts;
     $("gastos-month-select").innerHTML = monthOpts;
 
-    $("combinados-list").innerHTML = (APP_DATA.combinados || []).map((t) => `<li>${esc(t)}</li>`).join("");
+    const orcHoje = getOrcamentoParaMes(toISO(getTodayDate()).slice(0, 7));
+    $("combinados-list").innerHTML = (orcHoje.combinados || []).map((t) => `<li>${esc(t)}</li>`).join("");
 
     renderAll();
   }
@@ -293,11 +305,13 @@
     }
     $("week-days-strip").innerHTML = stripHTML;
 
-    // Expenses of the week
+    // Expenses of the week (seleciona orçamento da vigência de início da semana: 2026-12 vs 2027-01+)
+    const orcSem = getOrcamentoParaMes(wb.startISO.slice(0, 7));
+    const cotasSemanaAtivas = orcSem.cotas_semana || [];
     const gastosSem = APP_DATA.gastos.filter((g) => g.data >= wb.startISO && g.data <= wb.endISO);
-    const cotaTotalSem = APP_DATA.cotas_semana.reduce((a, b) => a + b.cota, 0);
+    const cotaTotalSem = cotasSemanaAtivas.reduce((a, b) => a + b.cota, 0);
     const porSub = {};
-    APP_DATA.cotas_semana.forEach((s) => { porSub[s.id] = []; });
+    cotasSemanaAtivas.forEach((s) => { porSub[s.id] = []; });
 
     let totalComidaSem = 0;
     let totalCompraMesSem = 0;
@@ -337,9 +351,10 @@
       : "";
     $("week-note").textContent = `Próxima semana abre sábado, ${fmtDM(proxSab)}.${notaCompra}`;
 
-    // Bento 2x2
+    // Bento Grid (2x2 em 2026-12; 1+2 em 2027-01+)
     const bentoEl = $("week-bento");
-    bentoEl.innerHTML = APP_DATA.cotas_semana.map((s) => {
+    bentoEl.classList.toggle("cols-3", cotasSemanaAtivas.length === 3);
+    bentoEl.innerHTML = cotasSemanaAtivas.map((s) => {
       const lista = porSub[s.id] || [];
       const gasto = lista.reduce((a, b) => a + b.valor, 0);
       const pct = s.cota > 0 ? (gasto / s.cota) * 100 : 0;
@@ -374,7 +389,7 @@
     // Drawer for selected Bento card
     const drawer = $("bento-drawer");
     if (SELECTED_BENTO && porSub[SELECTED_BENTO]) {
-      const meta = APP_DATA.cotas_semana.find((x) => x.id === SELECTED_BENTO);
+      const meta = cotasSemanaAtivas.find((x) => x.id === SELECTED_BENTO);
       const items = porSub[SELECTED_BENTO];
       drawer.classList.remove("hidden");
       drawer.innerHTML = `
@@ -396,8 +411,9 @@
 
     // Outros gastos variáveis na semana (sem "ref. semanal"; mostra gasto da semana + acumulado no teto do mês)
     const mesRefSem = WEEK_OFFSET === 0 ? toISO(today).slice(0, 7) : wb.startISO.slice(0, 7);
+    const orcMesRef = getOrcamentoParaMes(mesRefSem);
     const gastosMesRef = APP_DATA.gastos.filter((g) => g.mes === mesRefSem && g.cota !== "fim_ano");
-    const variaveis = APP_DATA.cotas_mes.filter((c) => c.cota_semana_ref);
+    const variaveis = orcMesRef.cotas_mes.filter((c) => c.cota_semana_ref);
     $("week-variaveis-list").innerHTML = variaveis.map((c) => {
       const gastoSem = gastosSem.filter((g) => g.cota === c.id).reduce((a, b) => a + b.valor, 0);
       const gastoMes = gastosMesRef.filter((g) => g.cota === c.id).reduce((a, b) => a + b.valor, 0);
@@ -429,12 +445,13 @@
 
   // ===== ABA 2: MÊS =====
   function renderMes() {
+    const orcMes = getOrcamentoParaMes(ACTIVE_MONTH);
     const gastosMesTodos = APP_DATA.gastos.filter((g) => g.mes === ACTIVE_MONTH);
     const gastosMes = gastosMesTodos.filter((g) => g.cota !== "fim_ano");
     const gastosFimAno = gastosMesTodos.filter((g) => g.cota === "fim_ano");
     const total = gastosMes.reduce((a, b) => a + b.valor, 0);
     const totalFimAno = gastosFimAno.reduce((a, b) => a + b.valor, 0);
-    const meta = APP_DATA.meta_mensal || 9500;
+    const meta = orcMes.meta_mensal || 9500;
     const pct = meta > 0 ? (total / meta) * 100 : 0;
 
     $("month-gasto").textContent = fmtBRL(total);
@@ -478,7 +495,7 @@
     });
 
     const grupos = new Map();
-    APP_DATA.cotas_mes.forEach((c) => {
+    orcMes.cotas_mes.forEach((c) => {
       if (!grupos.has(c.grupo)) grupos.set(c.grupo, []);
       grupos.get(c.grupo).push(c);
     });
@@ -524,10 +541,13 @@
           ? `Acima ${fmtShort(val - c.cota_mes)}`
           : `${Math.round(pc)}% do teto`;
 
+        const semLabel = (orcMes.cotas_semana || []).some((s) => s.id === "besteiras")
+          ? "Semanas (feira/pão/frios/besteiras)"
+          : "Semanas (feira/pão/frios)";
         const comidaExtra = c.id === "comida" ? `
           <div class="comida-pills">
             <span class="mini-pill">Estoque / carnes: <strong>${fmtBRL(compraMesVal)}</strong></span>
-            <span class="mini-pill">Semanas (feira/pão/frios/besteiras): <strong>${fmtBRL(semanalMesVal)}</strong></span>
+            <span class="mini-pill">${semLabel}: <strong>${fmtBRL(semanalMesVal)}</strong></span>
           </div>` : "";
 
         return `
@@ -610,10 +630,11 @@
     $("gastos-month-row").classList.toggle("hidden", GASTOS_PERIOD !== "mes");
     $("gastos-month-select").value = ACTIVE_MONTH;
 
+    const orcGastos = getOrcamentoParaMes(GASTOS_PERIOD === "mes" ? ACTIVE_MONTH : wb.startISO.slice(0, 7));
     const cotaMap = {
       fim_ano: { id: "fim_ano", rotulo: "Natal e Ano Novo", grupo: "Imprevistos" },
     };
-    APP_DATA.cotas_mes.forEach((c) => { cotaMap[c.id] = c; });
+    orcGastos.cotas_mes.forEach((c) => { cotaMap[c.id] = c; });
 
     // Chips rail (somente cotas com gastos no período + Todas)
     const basePeriodo = APP_DATA.gastos.filter((g) =>
@@ -622,7 +643,7 @@
     const cotasPresentes = new Set(basePeriodo.map((g) => g.cota));
     if (GASTOS_COTA !== "TODAS" && !cotasPresentes.has(GASTOS_COTA)) GASTOS_COTA = "TODAS";
 
-    const todasCotasOrdenadas = [...APP_DATA.cotas_mes, cotaMap.fim_ano];
+    const todasCotasOrdenadas = [...orcGastos.cotas_mes, cotaMap.fim_ano];
     const chipsEl = $("gastos-chips");
     chipsEl.innerHTML = `<button type="button" class="filter-chip ${GASTOS_COTA === "TODAS" ? "active" : ""}" data-chip="TODAS">Todas</button>` +
       todasCotasOrdenadas
