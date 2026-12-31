@@ -1,11 +1,11 @@
-const SHELL_CACHE = "casa-cotas-shell-v9";
-const DATA_CACHE = "casa-cotas-data-v9";
+const SHELL_CACHE = "casa-cotas-shell-v10";
+const DATA_CACHE = "casa-cotas-data-v10";
 const DATA_CACHE_KEY = "./dados.enc.json";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=9",
-  "./app.js?v=9",
+  "./style.css?v=10",
+  "./app.js?v=10",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
